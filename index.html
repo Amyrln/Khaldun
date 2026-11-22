@@ -1246,6 +1246,7 @@ section[data-view="mood"]{min-height:calc(100dvh - 120px);gap:12px}
 .help-ov{position:fixed;inset:0;z-index:60;display:grid;place-items:end center;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));background:rgba(8,20,40,.45);animation:foIn .2s ease both}
 .help-box{width:100%;max-width:440px;display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:24px;background:var(--surface);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .help-box p{margin:0}.help-h{font-size:17px;line-height:1.3;padding-right:8px}
+.pn-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .help-box>.row{flex-wrap:nowrap;align-items:flex-start}.help-box>.row .iconbtn{flex:none}
 .help-box .sos-row{background:var(--surface2);border:1px solid var(--line)}
 
@@ -5212,12 +5213,44 @@ async function pushUnsubscribe(){try{localStorage.removeItem(PUSH.k);}catch(e){}
   try{if(SB&&ST.uid)await SB.rpc("push_remove",{p_endpoint:s.endpoint});}catch(e){}/* серверт хүрээгүй бол дараагийн илгээлтээр өөрөө устна */
   await s.unsubscribe();}
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-push]");if(!b)return;b.disabled=true;
-  try{if(pushOn()){await pushUnsubscribe();toast("Сануулгыг унтраалаа.");}
+  try{if(pushOn()){await pushUnsubscribe();pnSet({no:1});toast("Сануулгыг унтраалаа.");}
     else toast((await pushSubscribe())?"Сануулга асаалаа. Өглөө 07:30, орой 21:00-д ирнэ.":"Мэдэгдэл зөвшөөрөөгүй тул сануулга асаагүй.");}
   catch(err){toast("Сануулга асааж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.");}
   refreshPush();});
 /* утас хаягаа шинэчилсэн байж болно: апп нээгдэх бүрт асаалттай бол серверт дахин бүртгэнэ */
 setTimeout(async()=>{try{if(!pushOn())return;const s=await (await pushReg()).pushManager.getSubscription();if(s)await pushSave(s);else{localStorage.removeItem(PUSH.k);refreshPush();}}catch(e){}},8000);
+/* сануулгын урилга: өглөө/оройн асуултаа бөглөж дуусахад, эсвэл аппаа нээгээд нүүр хуудсан дээр байхад өөрөө асууна.
+   «Дараа» (хаах) бол 3 хоногийн дараа дахин, нийт 3-аас олон удаа асуухгүй. «Дахиж бүү асуу» дарсан эсвэл өөрөө унтраасан бол дахиж асуухгүй */
+const PN={k:"khaldun-push-ask",gap:3*864e5,max:3};
+function pnGet(){try{return JSON.parse(localStorage.getItem(PN.k)||"{}")||{};}catch(e){return {};}}
+function pnSet(o){try{localStorage.setItem(PN.k,JSON.stringify(Object.assign(pnGet(),o)));}catch(e){}}
+function pnIosWeb(){return PWA.ios&&!PWA.standalone();}
+function pnWanted(){try{if(ST.mode!=="supa"||!ST.uid||ST.demo||!PWA.ok||pushOn())return false;
+  if(!pnIosWeb()&&(!pushOk()||Notification.permission==="denied"))return false;
+  const s=pnGet();return !s.no&&(s.n||0)<PN.max&&!(s.at&&Date.now()-s.at<PN.gap);}catch(e){return false;}}
+function pnBusy(){return flameOpen||document.hidden||[...document.querySelectorAll('[aria-modal="true"],.help-ov,.flame-ov,.splash')].some(e=>e.getClientRects().length);}/* нээлттэй цонх (түүх, гал, тоглоом) байвал хаагдтал хүлээнэ */
+function pushNudgeSoon(wait,onlyToday){if(!pnWanted())return;let n=0;
+  setTimeout(function tick(){if(!pnWanted()||(onlyToday&&current!=="today"))return;
+    if(pnBusy()){if(++n<900)setTimeout(tick,700);return;}pushNudge();},wait||0);}
+function pushNudge(){if($(".help-ov"))return;const ios=pnIosWeb(),s=pnGet();pnSet({n:(s.n||0)+1,at:Date.now()});
+  const ov=document.createElement("div");ov.className="help-ov";
+  ov.innerHTML=`<div class="help-box" role="dialog" aria-modal="true" aria-labelledby="pnT"><div class="row between"><b id="pnT" class="help-h">Сануулга асаах уу? 🔔</b><button class="iconbtn" type="button" data-x aria-label="Хаах"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+   ${ios?`<p class="small">Өглөө 07:30, орой 21:00-д сануулга авахын тулд iPhone дээрээ Халдунг эхлээд нүүр дэлгэцэндээ нэмээрэй:</p>
+   <ol class="small pn-steps"><li>Safari-ийн <b>Хуваалцах</b> (⬆) товчийг дар. Харагдахгүй бол «•••» цэсэн дотор байгаа.</li><li><b>Нүүр дэлгэцэд нэмэх</b> (Add to Home Screen)-ийг сонго.</li><li>Нүүр дэлгэцээс Халдунг нээгээд нэвтэр. Сануулгаа тэндээс асаана.</li></ol>
+   <button class="btn primary block" type="button" data-x>Ойлголоо</button>`
+   :`<p class="small">Өглөө 07:30, орой 21:00-д нэг нэг мэдэгдэл ирнэ. Тэр хэсгээ аль хэдийн бөглөсөн бол ирэхгүй.</p>
+   <p class="small muted">«Асаах» дармагц утас чинь зөвшөөрөл асууна. «Зөвшөөрөх» (Allow) гэж дараарай. Тохиргооноос хүссэн үедээ унтрааж болно.</p>
+   <button class="btn primary block" type="button" data-pn-on>Асаах</button>`}
+   <div class="row" style="justify-content:center;gap:4px">${ios?"":`<button class="btn ghost sm" type="button" data-x>Дараа</button>`}<button class="btn ghost sm" type="button" data-pn-no>Дахиж бүү асуу</button></div></div>`;
+  const close=()=>{ov.remove();document.removeEventListener("keydown",k1);},k1=e=>{if(e.key==="Escape")close();};
+  ov.onclick=async e=>{if(e.target===ov||e.target.closest("[data-x]")){close();return;}
+    if(e.target.closest("[data-pn-no]")){pnSet({no:1});close();return;}
+    const b=e.target.closest("[data-pn-on]");if(!b||b.disabled)return;b.disabled=true;
+    try{toast((await pushSubscribe())?"Сануулга асаалаа. Өглөө 07:30, орой 21:00-д ирнэ.":"Мэдэгдэл зөвшөөрөөгүй тул сануулга асаагүй. Тохиргооноос дахин асааж болно.");}
+    catch(err){toast("Сануулга асааж чадсангүй. Тохиргооноос дахин оролдоно уу.");}
+    close();refreshPush();};
+  document.addEventListener("keydown",k1);document.body.appendChild(ov);const x=$("[data-x]",ov);if(x)x.focus({preventScroll:true});}
+setTimeout(()=>pushNudgeSoon(0,true),15000);
 /* тохиргооны дээд хэсэг: гал ба утсандаа суулгах */
 function setTopCards(){const n=streakInfo().n;let h=`<a class="card set-fire" href="#streak"><span><b>Гал</b><span class="small muted">${n>0?` · ${n} өдөр дараалан`:" · өнөөдөр асаагаарай"}</span></span><i aria-hidden="true">›</i></a>`;
   if(PWA.ok&&!PWA.standalone())h+=`<div class="card" data-install-nudge><h3>Утсандаа суулгах</h3><div data-install-body>${installBody()}</div></div>`;h+=pushCard();return h;}
@@ -5952,7 +5985,7 @@ function weekStrip(){const t=today(),mon=addDays(t,-((wday(t)+6)%7));
   return `<div class="wk">${WD2.map((w,i)=>{const k=addDays(mon,i),on=lit(ST.days[k]);return `<span class="wk-d${on?" on":""}${k===t?" now":""}${k>t?" fut":""}"><small>${w}</small><i>${on?flameSvg(true):""}</i></span>`;}).join("")}</div>`;}
 function dayDone(lit0){const owned=((ST.profile&&ST.profile.badges)||[]).slice();
   if(!lit0&&lit(ST.days[today()]))celebrateStreak(owned);
-  checkBadges();renderStkChip();}
+  checkBadges();renderStkChip();pushNudgeSoon(1800);}
 function celebrateStreak(owned){
   const {n}=streakInfo();if(n<1||flameOpen)return;flameOpen=true;ensureAudio();
   const mile=MILES.find(m=>m[0]===n),next=MILES.find(m=>m[0]>n);
