@@ -7434,7 +7434,7 @@ function storyCard(){const best=storyBest(),seen=STORY.filter(c=>storySeen(c.n))
 function bindStoryCard(el){$$("[data-s3]",el).forEach(b=>b.onclick=()=>storyOpen(+b.dataset.s3));$$("[data-nutag]",el).forEach(b=>b.onclick=nutagOpen);}
 /* «Миний нутаг» 3D тоглоом (nutag/ хавтас): гал NUTAG_NEED хоног дараалан асаахад нээгдэнэ, нэг нээгдвэл хаагдахгүй (хамгийн урт гал). «Турших» горимд нээлттэй.
    Карт нь онцгой (VIP): шөнийн тал, алтан хүрээ, гэр, од. */
-const NUTAG_NEED=15;
+const NUTAG_NEED=3;
 const NUTAG_SKY=`<svg viewBox="0 0 400 170" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
  <defs><radialGradient id="ntMoon" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF4C8"/><stop offset=".55" stop-color="#FFD36B"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></radialGradient>
   <linearGradient id="ntHillA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4B3A9A"/><stop offset="1" stop-color="#2A2163"/></linearGradient>
